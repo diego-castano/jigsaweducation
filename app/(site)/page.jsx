@@ -17,11 +17,9 @@ export async function generateMetadata() {
   return pageMetadata(page, { canonical: '/', absoluteTitle: true });
 }
 
-// Sentence 1 carries the headline. Splitting on the phrase rather than
-// retyping it keeps the client's copy verbatim and in one place. If an edit
-// ever loses the phrase, the headline renders whole and unstyled - no crash,
-// no stray "undefined" on the end.
-const ITALIC_PHRASE = 'education research';
+// Sentence 1 carries the headline. Feedback, 8 December 2026: the phrase
+// "education research" is no longer set in italics; the whole sentence runs
+// in one face.
 
 // Four blocks, in the brief's order, and nothing else. The client rejected
 // homepages that "do too much" by name, so extra sections need them to ask.
@@ -35,20 +33,16 @@ export default async function HomePage() {
   ]);
 
   const headline = home.headline || '';
-  const hasItalicPhrase = headline.includes(ITALIC_PHRASE);
-  const [leadBefore, leadAfter] = hasItalicPhrase
-    ? headline.split(ITALIC_PHRASE)
-    : [headline, ''];
 
   const supportingSentences = (home.supportingSentences || []).map((row) => row.text);
 
-  // Three field photographs, each pinned to the country it was taken in. The
+  // Field photographs (case studies), each pinned to the country it was taken in. The
   // country's centre is worked out here on the server, so the browser never
-  // downloads the atlas for three points. A photo with no country still
+  // downloads the atlas for a handful of points. Three show at a time and the
+  // rest rotate in (see HeroGlobe). A photo with no country still
   // shows; it simply has no thread.
   const heroPhotos = (home.heroPhotos || [])
     .filter((row) => row?.photo)
-    .slice(0, 3)
     .map((row) => ({
       src: row.photo,
       alt: altFor(mediaMeta, row.photo),
@@ -95,15 +89,7 @@ export default async function HomePage() {
             {/* Left: the words */}
             <div className="lg:col-span-7">
               <h1 className="font-display display-xl text-navy-900 text-[2.5rem] sm:text-[3.5rem] lg:text-[clamp(2.75rem,min(8.6vh,5.4vw),4.25rem)] leading-[1.1] pb-1">
-                {hasItalicPhrase ? (
-                  <>
-                    {leadBefore}
-                    <em className="italic">{ITALIC_PHRASE}</em>
-                    {leadAfter}
-                  </>
-                ) : (
-                  headline
-                )}
+                {headline}
               </h1>
 
               {/* Sentences 2 to 4 as three measured lines, not a paragraph

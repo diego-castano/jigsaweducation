@@ -46,7 +46,7 @@ export default function ServiceRow({ service, index, published }) {
                   {r.caseStudy && published.has(r.caseStudy) ? (
                     <Link
                       href={`/case-studies/${r.caseStudy}`}
-                      className="group/cs inline-flex min-h-10 items-center gap-1.5 text-[15px] text-sea-700 transition-colors hover:text-orange-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+                      className="group/cs inline-flex min-h-10 items-center gap-1.5 text-[15px] font-semibold text-sea-700 transition-colors hover:text-orange-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
                     >
                       <span className="link-sweep">{r.label}</span>
                       <Icon

@@ -22,6 +22,15 @@ import Icon from '../../components/Icon';
 // The old backdrop's restraint rules still hold: globe and threads are
 // aria-hidden, motion pauses off screen and never starts under
 // prefers-reduced-motion, and the canvas fades in rather than popping.
+//
+// Feedback, 8 December 2026: "Can we have rotating/revolving case studies
+// that replace each other every few seconds". So the hero now cycles: every
+// few seconds the next photograph comes forward in full colour, its thread
+// turns orange and its pin pulses. When the admin list holds more than three
+// case studies, the slot coming forward first fades to the next study in the
+// list, so they replace each other in turn. Hovering or focusing a photograph
+// pauses the cycle, it stops while the hero is off screen or the tab is
+// hidden, and it never runs under prefers-reduced-motion.
 
 const STAGE_W = 1000;
 const STAGE_H = 1060;
@@ -42,6 +51,7 @@ const SLOTS = [
 const SWAY = 0.28; // radians either side, about 16 degrees
 const PERIOD = 28; // seconds per full sway
 const FRAME_MS = 33; // about 30fps: plenty for a slow sway, half the GPU work
+const ROTATE_MS = 5000; // how long each case study stays in front
 
 const RAD = Math.PI / 180;
 const round = (n) => Math.round(n * 10) / 10;
@@ -141,24 +151,69 @@ export default function HeroGlobe({ photos = [], className = '' }) {
   const threadRefs = useRef([]);
   const pinRefs = useRef([]);
   const [ready, setReady] = useState(false);
-  const [active, setActive] = useState(null);
+  const [hovered, setHovered] = useState(null);
+  const [spot, setSpot] = useState(null);
+  const [fresh, setFresh] = useState([]);
+  const [wait, setWait] = useState(0);
 
   // Photos come from a server page and never change within a pageview, so
   // everything derived from them is computed once, identically on the server
   // and in the browser (coordinates are rounded, so hydration matches).
-  const shown = useMemo(() => photos.slice(0, SLOTS.length), [photos]);
-  const orientation = useMemo(() => facing(shown.map((p) => p.coords).filter(Boolean)), [shown]);
-  const order = useMemo(() => arrange(shown, orientation), [shown, orientation]);
+  // The globe faces the whole list, not just the first three, so a study that
+  // rotates in later still lands on the near side.
+  const pool = photos;
+  const firstThree = useMemo(() => pool.slice(0, SLOTS.length), [pool]);
+  const orientation = useMemo(() => facing(pool.map((p) => p.coords).filter(Boolean)), [pool]);
+  const [order, setOrder] = useState(() => arrange(firstThree, orientation));
+  const orderRef = useRef(order);
+  orderRef.current = order;
+  const phiRef = useRef(orientation.phi);
+  const nextRef = useRef(SLOTS.length);
+  const visibleRef = useRef(true);
+
+  const active = hovered ?? spot;
+
   const initial = useMemo(
     () =>
       order.map((photoIndex, slot) => {
-        const coords = shown[photoIndex].coords;
+        const coords = pool[photoIndex].coords;
         if (!coords) return null;
-        const point = project(coords, orientation.phi, orientation.theta);
+        const point = project(coords, phiRef.current, orientation.theta);
         return { point, d: threadPath(SLOTS[slot].anchor, point) };
       }),
-    [shown, orientation, order]
+    [pool, orientation, order]
   );
+
+  // The cycle. One tick brings the next slot forward; with more than three
+  // studies in the list, that slot first swaps to the next unseen study.
+  useEffect(() => {
+    if (pool.length < 2) return undefined;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (hovered !== null) return undefined;
+    const timer = setTimeout(() => {
+      if (!visibleRef.current || document.hidden) {
+        setWait((w) => w + 1); // off screen: hold still and look again later
+        return;
+      }
+      const slot = spot === null ? 0 : (spot + 1) % Math.min(SLOTS.length, pool.length);
+      if (pool.length > SLOTS.length && spot !== null) {
+        const current = orderRef.current;
+        let next = nextRef.current % pool.length;
+        for (let guard = 0; guard < pool.length && current.includes(next); guard += 1) {
+          next = (next + 1) % pool.length;
+        }
+        nextRef.current = next + 1;
+        setOrder(current.map((photoIndex, i) => (i === slot ? next : photoIndex)));
+        setFresh((f) => {
+          const copy = [...f];
+          copy[slot] = true;
+          return copy;
+        });
+      }
+      setSpot(slot);
+    }, spot === null ? 1600 : ROTATE_MS);
+    return () => clearTimeout(timer);
+  }, [spot, hovered, wait, pool.length]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -197,10 +252,13 @@ export default function HeroGlobe({ photos = [], className = '' }) {
       arcs: []
     });
 
-    // Direct attribute writes per frame, never React state.
+    // Direct attribute writes per frame, never React state. The slot order
+    // is read from a ref, so a study rotating in is picked up on the next
+    // frame without restarting the globe.
     const draw = (phi) => {
-      order.forEach((photoIndex, slot) => {
-        const coords = shown[photoIndex].coords;
+      phiRef.current = phi;
+      orderRef.current.forEach((photoIndex, slot) => {
+        const coords = pool[photoIndex]?.coords;
         const thread = threadRefs.current[slot];
         const pin = pinRefs.current[slot];
         if (!coords || !thread || !pin) return;
@@ -230,6 +288,7 @@ export default function HeroGlobe({ photos = [], className = '' }) {
     const io = new IntersectionObserver(
       ([entry]) => {
         visible = entry.isIntersecting;
+        visibleRef.current = entry.isIntersecting;
       },
       { threshold: 0 }
     );
@@ -259,7 +318,7 @@ export default function HeroGlobe({ photos = [], className = '' }) {
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
       (canvas.parentElement === host ? canvas : canvas.parentElement)?.remove();
     };
-  }, [shown, orientation, order]);
+  }, [pool, orientation]);
 
   return (
     <div ref={stageRef} className={`relative ${className}`} style={{ aspectRatio: `${STAGE_W} / ${STAGE_H}` }}>
@@ -332,17 +391,19 @@ export default function HeroGlobe({ photos = [], className = '' }) {
       </svg>
 
       {order.map((photoIndex, slot) => {
-        const photo = shown[photoIndex];
+        const photo = pool[photoIndex];
         const box = SLOTS[slot];
+        const on = active === slot;
         return (
           <Link
-            key={`${slot}-${photo.src}`}
+            key={`${slot}-${photoIndex}-${photo.src}`}
             href={photo.href}
-            onMouseEnter={() => setActive(slot)}
-            onMouseLeave={() => setActive(null)}
-            onFocus={() => setActive(slot)}
-            onBlur={() => setActive(null)}
-            className="group absolute block rounded-xl focus:outline-none"
+            onMouseEnter={() => setHovered(slot)}
+            onMouseLeave={() => setHovered(null)}
+            onFocus={() => setHovered(slot)}
+            onBlur={() => setHovered(null)}
+            data-active={on ? 'true' : undefined}
+            className={`group absolute block rounded-xl focus:outline-none ${fresh[slot] ? 'hero-swap' : ''}`}
             style={{ left: pct(box.x, STAGE_W), top: pct(box.y, STAGE_H), width: pct(box.w, STAGE_W) }}
           >
             <span className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-cream-200 ring-4 ring-cream-50 shadow-[0_22px_40px_-26px_rgba(26,51,64,0.6)] group-focus-visible:ring-orange-500">
@@ -352,10 +413,14 @@ export default function HeroGlobe({ photos = [], className = '' }) {
                 style={{ objectPosition: photo.objectPosition }}
                 decoding="async"
                 fetchPriority={slot === 0 ? 'high' : undefined}
-                className="absolute inset-0 h-full w-full object-cover grayscale-[0.55] contrast-[1.05] transition-all duration-500 group-hover:grayscale-0 group-hover:scale-[1.03] group-focus-visible:grayscale-0"
+                className={`absolute inset-0 h-full w-full object-cover contrast-[1.05] transition-all duration-700 group-hover:grayscale-0 group-hover:scale-[1.03] group-focus-visible:grayscale-0 ${
+                  on ? 'grayscale-0 scale-[1.03]' : 'grayscale-[0.55]'
+                }`}
               />
               <span
-                className="absolute inset-0 bg-navy-900 mix-blend-multiply opacity-25 transition-opacity duration-500 group-hover:opacity-0 group-focus-visible:opacity-0"
+                className={`absolute inset-0 bg-navy-900 mix-blend-multiply transition-opacity duration-700 group-hover:opacity-0 group-focus-visible:opacity-0 ${
+                  on ? 'opacity-0' : 'opacity-25'
+                }`}
                 aria-hidden="true"
               />
             </span>
@@ -367,7 +432,11 @@ export default function HeroGlobe({ photos = [], className = '' }) {
                   </span>
                 )}
                 {photo.caption && (
-                  <span className="mt-0.5 block text-[13px] leading-snug text-ink-700 transition-colors group-hover:text-navy-900 max-sm:sr-only">
+                  <span
+                    className={`mt-0.5 block text-[13px] leading-snug transition-colors group-hover:text-navy-900 max-sm:sr-only ${
+                      on ? 'text-navy-900' : 'text-ink-700'
+                    }`}
+                  >
                     {photo.caption}
                   </span>
                 )}
@@ -375,7 +444,7 @@ export default function HeroGlobe({ photos = [], className = '' }) {
               <Icon
                 name="arrow-up-right"
                 size={13}
-                className="mt-px shrink-0 text-ink-500 transition-colors group-hover:text-orange-600"
+                className={`mt-px shrink-0 transition-colors group-hover:text-orange-600 ${on ? 'text-orange-600' : 'text-ink-500'}`}
               />
             </span>
           </Link>
