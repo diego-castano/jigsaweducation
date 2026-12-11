@@ -553,3 +553,16 @@ body.theme-dark aside { background-color: #234454 !important; border-right-color
 body.theme-dark .bone-fallback {
   background: linear-gradient(90deg, #2c5368 0%, #234454 50%, #2c5368 100%);
 }
+
+/* Home hero: a case study rotating into a slot fades in rather than popping.
+   Feedback, 8 December 2026: rotating case studies. */
+@keyframes hero-swap-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.hero-swap {
+  animation: hero-swap-in 0.7s var(--ease-decelerate) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-swap { animation: none; }
+}

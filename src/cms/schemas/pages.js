@@ -86,8 +86,6 @@ export const PAGE_SINGLETONS = [
             type: 'text',
             required: true,
             verbatim: true,
-            warning:
-              'The headline must contain the exact phrase “education research”: the page finds that phrase inside the sentence to set it in italics. Reword or remove the phrase and the headline styling breaks.',
             help: 'The first of the four core sentences from the brief; it is the large headline.',
             seed: CORE_SENTENCES[0]
           },
@@ -123,9 +121,9 @@ export const PAGE_SINGLETONS = [
             label: 'Field photographs',
             type: 'list',
             itemLabel: 'Photograph',
-            fixed: true,
+            minItems: 3,
             help:
-              'Three photographs around the globe on the right of the opening. A thread joins each one to its country on the globe, so choose photos that differ in place and in activity. Jigsaw’s own photographs only: no stock imagery and no AI-generated people; identifiable faces need written consent.',
+              'Case studies around the globe on the right of the opening. Three show at a time and they take turns coming forward every few seconds; add more than three and they replace each other in turn. A thread joins each one to its country on the globe, so choose photos that differ in place and in activity. Jigsaw’s own photographs only: no stock imagery and no AI-generated people; identifiable faces need written consent.',
             of: [
               { name: 'photo', label: 'Photograph', type: 'image', required: true },
               {
@@ -439,7 +437,7 @@ export const PAGE_SINGLETONS = [
   {
     key: 'page-distinctives',
     title: 'Distinctives',
-    description: 'What sets Jigsaw apart: the opener, the statistics band and the five distinctives.',
+    description: 'What sets Jigsaw apart: the opener and the five distinctives.',
     route: '/distinctives',
     icon: 'sparkles',
     sections: [
@@ -462,83 +460,11 @@ export const PAGE_SINGLETONS = [
             seed: DISTINCTIVES_INTRO[0]
           },
           {
-            name: 'introTwo',
-            label: 'Second paragraph (the challenge)',
-            type: 'textarea',
-            verbatim: true,
-            warning:
-              'The 70% and 273 million figures in this paragraph are repeated as the large statistics band below. If a figure changes here, change it in the statistics too: the page does not keep them in step.',
-            seed: DISTINCTIVES_INTRO[1]
-          }
-        ]
-      },
-      {
-        id: 'stats',
-        title: 'Statistics band',
-        description: 'The two counting figures on the navy band.',
-        fields: [
-          {
-            name: 'crisisStats',
-            label: 'Statistics',
-            type: 'list',
-            itemLabel: 'Statistic',
-            fixed: true,
-            warning:
-              'These two figures restate the second opening paragraph. Keep the paragraph and the band agreeing with each other.',
-            of: [
-              {
-                name: 'value',
-                label: 'Figure',
-                type: 'number',
-                required: true,
-                help: 'The number that counts up: just the digits.'
-              },
-              {
-                name: 'unit',
-                label: 'Unit',
-                type: 'text',
-                help: 'The orange suffix after the number: % or m.'
-              },
-              { name: 'label', label: 'Caption', type: 'text', required: true },
-              {
-                name: 'source',
-                label: 'Source',
-                type: 'text',
-                help: 'Shown under the caption as "Source: ...", for example World Bank, 2022.'
-              }
-            ],
-            seed: [
-              {
-                value: 70,
-                unit: '%',
-                label: 'of children aged 10 in low- and middle-income countries cannot read a simple text',
-                source: 'World Bank, 2022'
-              },
-              { value: 273, unit: 'm', label: 'children never go to school', source: 'UNESCO, 2026' }
-            ]
-          }
-        ]
-      },
-      {
-        id: 'editorial',
-        title: 'Editorial band',
-        description: 'The display-size third paragraph and the preamble beneath it.',
-        fields: [
-          {
-            name: 'introThree',
-            label: 'Display paragraph',
-            type: 'textarea',
-            verbatim: true,
-            warning:
-              'Three exact phrases in this paragraph must survive any edit: “suite of bespoke services” and “technical areas” become the links to Approaches and Technical focus, and “bend the curve of progress” is set in italics. The page finds each phrase inside the text: reword one and its link or italic silently disappears with no error.',
-            seed: DISTINCTIVES_INTRO[2]
-          },
-          {
             name: 'preamble',
-            label: 'Preamble',
+            label: 'Second paragraph',
             type: 'textarea',
             verbatim: true,
-            help: 'Runs in two columns under the display paragraph.',
+            help: 'Runs under the opening paragraph in the header banner, before the list of distinctives.',
             seed: DISTINCTIVES_PREAMBLE
           }
         ]
